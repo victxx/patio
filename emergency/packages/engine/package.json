@@ -1,0 +1,30 @@
+{
+  "name": "@patio/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Patio's shared send and listen code, used by patio.fm and the emergency file.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "@patio/config": "workspace:*",
+    "@patio/ethereum": "workspace:*",
+    "@patio/protocol": "workspace:*",
+    "@patio/wallet-core": "workspace:*",
+    "nostr-tools": "^2.25.2",
+    "uqr": "0.1.2",
+    "viem": "^2.37.0"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Everything this page may do. It talks only to the node and relays
+         you choose (connect-src https: wss:), plays audio from blob: media
+         and draws images from blob:/data:. Nothing else loads: no remote
+         scripts, styles, fonts or images, no analytics. The one inline
+         script and the one inline style are allowed by their hashes. -->
+    <meta http-equiv="Content-Security-Policy" content="{{CSP}}" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Patio emergency mode</title>
+    <style>{{STYLE}}</style>
+  </head>
+  <body>
+    <main
+      id="app"
+      data-state="idle"
+      data-packets="0"
+      data-gaps="0"
+      data-operator="none"
+      data-mode="listen"
+    >
+      <header class="top">
+        <h1 class="wordmark" aria-label="Patio.fm">
+          <span class="wm-patio">Patio</span><span class="wm-station">.fm</span>
+        </h1>
+        <p class="eyebrow">
+          <svg class="pxdot" viewBox="0 0 5 5" aria-hidden="true">
+            <path
+              d="M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z"
+              fill="currentColor"
+            /></svg
+          >Emergency mode
+        </p>
+        <p class="lede">
+          Listen to Patio, or broadcast on it, even if patio.fm is down.
+        </p>
+        <p class="save">
+          Save this page (Ctrl+S or ⌘S). It works from your disk.
+        </p>
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="Mode">
+        <button
+          type="button"
+          role="tab"
+          id="tab-listen"
+          aria-selected="true"
+          aria-controls="listen-view"
+        >
+          Listen
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-broadcast"
+          aria-selected="false"
+          aria-controls="broadcast-view"
+        >
+          Broadcast
+        </button>
+      </nav>
+
+      <div id="listen-view" role="tabpanel" aria-labelledby="tab-listen">
+        <section aria-labelledby="link-title" class="card">
+          <h2 id="link-title"><span class="step">01</span> Paste the link</h2>
+          <form id="link-form" novalidate>
+            <label for="link-input">Broadcast link</label>
+            <textarea
+              id="link-input"
+              rows="3"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="https://patio.fm/listen?station=…"
+            ></textarea>
+            <button type="submit" id="open-button">Open</button>
+          </form>
+          <p id="link-error" class="error" role="alert" hidden></p>
+          <dl id="details" class="details" hidden>
+            <dt>Network</dt>
+            <dd id="detail-network"></dd>
+            <dt>Node</dt>
+            <dd id="detail-node"></dd>
+            <dt>Broadcaster</dt>
+            <dd>
+              <span id="detail-operator" class="mono"></span>
+              <span id="detail-proof" class="pill"></span>
+            </dd>
+            <dt>State</dt>
+            <dd id="detail-state"></dd>
+          </dl>
+          <details class="more" id="link-more" hidden>
+            <summary>Technical details</summary>
+            <dl class="details">
+              <dt>Session</dt>
+              <dd id="detail-session" class="mono"></dd>
+              <dt>Stream</dt>
+              <dd id="detail-stream" class="mono"></dd>
+              <dt>Hints</dt>
+              <dd id="detail-hints"></dd>
+            </dl>
+          </details>
+        </section>
+
+        <section aria-labelledby="listen-title" class="card">
+          <h2 id="listen-title">
+            <span class="step">02</span> Listen
+            <span class="onair" aria-hidden="true"
+              ><svg class="pxdot" viewBox="0 0 5 5">
+                <path
+                  d="M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z"
+                  fill="currentColor"
+                /></svg
+              >On air</span
+            >
+          </h2>
+          <div class="row">
+            <button type="button" id="listen-button" disabled>Listen</button>
+            <button type="button" id="stop-button" disabled>Stop</button>
+          </div>
+          <p id="listen-error" class="error" role="alert" hidden></p>
+          <p id="status" class="status" aria-live="polite">
+            Paste a link to begin.
+          </p>
+          <audio id="audio" controls preload="none"></audio>
+          <canvas
+            id="images"
+            class="images"
+            hidden
+            aria-label="Broadcast images"
+          ></canvas>
+          <p id="image-note" class="note" hidden></p>
+          <dl class="stats" aria-label="Reception">
+            <dt>Packets</dt>
+            <dd id="stat-packets">0</dd>
+            <dt>Gaps</dt>
+            <dd id="stat-gaps">0</dd>
+            <dt>Sound after</dt>
+            <dd id="stat-first-audio">–</dd>
+          </dl>
+          <details class="more">
+            <summary>Where the packets came from</summary>
+            <dl class="details">
+              <dt>Node</dt>
+              <dd id="stat-pool">0</dd>
+              <dt>Relay hints</dt>
+              <dd id="stat-nostr">0</dd>
+              <dt>Refused</dt>
+              <dd id="stat-invalid">0</dd>
+            </dl>
+          </details>
+        </section>
+
+        <section aria-labelledby="connection-title" class="card">
+          <details class="more" id="connection">
+            <summary>
+              <h2 id="connection-title">
+                <span class="step">03</span> Node and relays
+              </h2>
+            </summary>
+            <label for="node-input">Node</label>
+            <input
+              id="node-input"
+              type="url"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <p id="node-note" class="note"></p>
+            <p class="note">
+              Packets wait in the mempool of the node they were sent to. On
+              Amoy they stay there, so you hear a broadcast only through that
+              node; Chiado's nodes pass them on. Your own node, shared by
+              broadcaster and listeners, is the sure way.
+            </p>
+            <label for="relay-input">Nostr relays, one per line</label>
+            <textarea
+              id="relay-input"
+              rows="2"
+              spellcheck="false"
+              autocomplete="off"
+            ></textarea>
+            <p class="note">
+              Relays only point to packets. Every packet is checked against
+              the broadcaster's signature.
+            </p>
+          </details>
+        </section>
+      </div>
+
+      <div
+        id="broadcast-view"
+        role="tabpanel"
+        aria-labelledby="tab-broadcast"
+        hidden
+      >
+        <section aria-labelledby="b-setup-title" class="card" id="b-setup">
+          <h2 id="b-setup-title"><span class="step">01</span> Set up</h2>
+          <p id="b-sandbox-note" class="note" hidden></p>
+          <form id="b-form" novalidate>
+            <fieldset class="choice">
+              <legend>Network</legend>
+              <label class="option"
+                ><input
+                  type="radio"
+                  name="b-network"
+                  value="80002"
+                  checked
+                />Polygon Amoy</label
+              >
+              <label class="option"
+                ><input type="radio" name="b-network" value="10200" />Gnosis
+                Chiado</label
+              >
+            </fieldset>
+            <label for="b-return">Return address</label>
+            <input
+              id="b-return"
+              type="text"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="0x…"
+            />
+            <p class="note">
+              Your deposit comes back here when you stop. Use a plain wallet
+              address, not a contract.
+            </p>
+            <label for="b-duration">Length</label>
+            <select id="b-duration">
+              <option value="60">1 minute</option>
+              <option value="120">2 minutes</option>
+              <option value="300" selected>5 minutes</option>
+              <option value="600">10 minutes</option>
+            </select>
+            <details class="more" id="b-connection">
+              <summary>Node and relays</summary>
+              <label for="b-node">Node</label>
+              <input
+                id="b-node"
+                type="url"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <p class="note">
+                Your packets wait in this node's mempool. On Amoy they stay
+                there, so listeners must read this same node, and the public
+                node is several machines. Your own node is the sure way: its
+                address goes in the listener link.
+              </p>
+              <label for="b-relays">Nostr relays, one per line</label>
+              <textarea
+                id="b-relays"
+                rows="2"
+                spellcheck="false"
+                autocomplete="off"
+              ></textarea>
+            </details>
+            <button type="submit" id="b-continue">Continue</button>
+          </form>
+          <p id="b-setup-error" class="error" role="alert" hidden></p>
+        </section>
+
+        <section aria-labelledby="b-file-title" class="card" id="b-file" hidden>
+          <h2 id="b-file-title">
+            <span class="step">02</span> Save a recovery file
+          </h2>
+          <p class="lead">
+            This page cannot keep the broadcast's key if it closes. Save a
+            recovery file first: with it and its passphrase, this file can
+            send your deposit back later.
+          </p>
+          <label for="b-pass">Passphrase</label>
+          <input id="b-pass" type="password" autocomplete="new-password" />
+          <label for="b-pass2">Passphrase again</label>
+          <input id="b-pass2" type="password" autocomplete="new-password" />
+          <button type="button" id="b-save-file">Save recovery file</button>
+          <p id="b-file-error" class="error" role="alert" hidden></p>
+          <div id="b-file-saved" hidden>
+            <p class="note">
+              Keep the file until the broadcast is closed. No file appeared?
+              Copy this text into a file instead.
+            </p>
+            <textarea id="b-file-text" rows="3" readonly></textarea>
+          </div>
+          <label class="check"
+            ><input type="checkbox" id="b-file-ok" />I have the recovery file
+            and its passphrase</label
+          >
+          <div class="row">
+            <button type="button" id="b-file-continue" disabled>
+              Show the deposit address
+            </button>
+            <button type="button" id="b-file-cancel" class="ghost">
+              Cancel
+            </button>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="b-deposit-title"
+          class="card"
+          id="b-deposit"
+          hidden
+        >
+          <h2 id="b-deposit-title">
+            <span class="step">02</span> Send the deposit
+          </h2>
+          <p class="lead">
+            Send <strong id="b-amount"></strong> on
+            <span id="b-network-name"></span>, once, from any wallet.
+          </p>
+          <svg
+            id="b-qr"
+            class="qr"
+            role="img"
+            aria-label="Deposit request as a QR code"
+          ></svg>
+          <label>To this address</label>
+          <p id="b-address" class="mono address"></p>
+          <div class="row">
+            <button type="button" id="b-copy-address" class="ghost">
+              Copy address
+            </button>
+            <button type="button" id="b-copy-amount" class="ghost">
+              Copy amount
+            </button>
+            <a id="b-wallet-link" class="ghost-link">Open in a wallet app</a>
+          </div>
+          <p class="note">
+            It all comes back to <span id="b-return-short"></span> when you
+            stop. Send it from that address and listeners see you as the
+            verified broadcaster.
+          </p>
+          <p id="b-deposit-status" class="status" aria-live="polite"></p>
+          <p id="b-deposit-notice" class="note" hidden></p>
+          <button type="button" id="b-cancel" class="ghost">Cancel</button>
+          <div id="b-optional-file">
+            <details class="more">
+              <summary>Also save a recovery file</summary>
+              <div id="b-optional-panel">
+                <p class="note">
+                  This browser keeps a copy. A file also works from another
+                  browser.
+                </p>
+                <label for="b-opt-pass">Passphrase</label>
+                <input
+                  id="b-opt-pass"
+                  type="password"
+                  autocomplete="new-password"
+                />
+                <label for="b-opt-pass2">Passphrase again</label>
+                <input
+                  id="b-opt-pass2"
+                  type="password"
+                  autocomplete="new-password"
+                />
+                <button type="button" id="b-optional-download" class="ghost">
+                  Save recovery file
+                </button>
+                <p id="b-opt-error" class="error" hidden></p>
+                <textarea id="b-opt-text" rows="2" readonly hidden></textarea>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section aria-labelledby="b-live-title" class="card" id="b-live" hidden>
+          <h2 id="b-live-title">
+            <span class="step">03</span> Go live
+            <span class="onair" aria-hidden="true"
+              ><svg class="pxdot" viewBox="0 0 5 5">
+                <path
+                  d="M1 0h3v1h1v3h-1v1h-3v-1h-1v-3h1z"
+                  fill="currentColor"
+                /></svg
+              >On air</span
+            >
+          </h2>
+          <p id="b-live-status" class="status" aria-live="polite"></p>
+          <div class="meter" aria-hidden="true"><span id="b-meter"></span></div>
+          <div class="row">
+            <button type="button" id="b-start" disabled>Start</button>
+            <button type="button" id="b-stop" class="ghost" hidden>Stop</button>
+            <button type="button" id="b-cancel-ready" class="ghost" hidden>
+              Cancel
+            </button>
+          </div>
+          <p id="b-live-error" class="error" role="alert" hidden></p>
+          <dl class="stats" aria-label="Broadcast">
+            <dt>Packets</dt>
+            <dd id="b-packets">0</dd>
+            <dt>Elapsed</dt>
+            <dd id="b-elapsed">0:00</dd>
+            <dt>Planned</dt>
+            <dd id="b-planned">–</dd>
+          </dl>
+          <label for="b-link">Listener link</label>
+          <textarea id="b-link" rows="3" readonly spellcheck="false"></textarea>
+          <button type="button" id="b-copy-link" class="ghost">Copy link</button>
+          <p id="b-proof" class="note" hidden></p>
+          <p id="b-node-note" class="note"></p>
+        </section>
+
+        <section
+          aria-labelledby="b-cancel-title"
+          class="card"
+          id="b-cancel-card"
+          hidden
+        >
+          <h2 id="b-cancel-title">Cancel</h2>
+          <p id="b-cancel-text" class="lead"></p>
+          <div class="row">
+            <button type="button" id="b-cancel-confirm">Return and cancel</button>
+            <button type="button" id="b-cancel-back" class="ghost">
+              Keep going
+            </button>
+          </div>
+        </section>
+
+        <section aria-labelledby="b-done-title" class="card" id="b-done" hidden>
+          <h2 id="b-done-title">Closed</h2>
+          <p id="b-done-text" class="status"></p>
+          <p id="b-done-never" class="note">
+            Never send funds to <span id="b-done-session" class="mono"></span>
+            again.
+          </p>
+          <button type="button" id="b-new" class="ghost">New broadcast</button>
+        </section>
+
+        <section aria-labelledby="b-held-title" class="card" id="b-held" hidden>
+          <h2 id="b-held-title">Needs you</h2>
+          <p id="b-held-text" class="error"></p>
+          <p class="note">
+            Keep this page open. Recover sends the deposit back with the key
+            this page still holds.
+          </p>
+          <button type="button" id="b-held-recover">Recover now</button>
+        </section>
+
+        <section aria-labelledby="recover-title" class="card" id="recover">
+          <details class="more" id="recover-details">
+            <summary><h2 id="recover-title">Recover</h2></summary>
+            <p class="lead">
+              Closed this page during a broadcast? Send its deposit back to
+              the return address.
+            </p>
+            <div id="recover-stored"></div>
+            <label for="recover-file">Recovery file</label>
+            <input
+              id="recover-file"
+              type="file"
+              accept=".json,application/json"
+            />
+            <label for="recover-pass">Passphrase</label>
+            <input id="recover-pass" type="password" autocomplete="off" />
+            <label for="recover-node">Node</label>
+            <input
+              id="recover-node"
+              type="url"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button type="button" id="recover-button">
+              Return the deposit
+            </button>
+            <p id="recover-status" class="status" aria-live="polite"></p>
+            <p class="note">
+              patio.fm's own recovery cannot see broadcasts started in this
+              file: use this page.
+            </p>
+          </details>
+        </section>
+      </div>
+
+      <section aria-labelledby="honest-title" class="honest">
+        <h2 id="honest-title">What this is</h2>
+        <ul>
+          <li>
+            One file. Listening needs no keys and no payments. Broadcasting
+            makes a key that lives only in this page and can only send your
+            packets and one return to your address.
+          </li>
+          <li>
+            It talks only to the node and relays you choose. They can see your
+            IP address.
+          </li>
+          <li>
+            Packets wait in the mempool of the node they were sent to. On Amoy
+            they stay there, so the broadcaster and listeners must use the same
+            node; Chiado's nodes pass them on. Your own node is the sure way.
+          </li>
+          <li>
+            Patio is a testnet experiment. Never rely on it for anyone’s safety.
+          </li>
+        </ul>
+        <p class="foot">
+          Build <span id="build-id"></span><br />IPFS
+          <span id="build-cid">CID unknown</span>
+        </p>
+        <details class="more verify">
+          <summary>Is this the real page?</summary>
+          <p class="note">
+            The real page is the folder that patiofm.eth points to: its content
+            hash, on app.ens.domains. If the CID above is the same, this is
+            that page, byte for byte.
+          </p>
+          <p class="note">
+            A changed copy could show a false CID. To check a saved file, run
+            <code>ipfs add -n -w --cid-version=1 --raw-leaves</code> on it: the
+            last line is its folder CID.
+          </p>
+        </details>
+      </section>
+    </main>
+    <script>{{SCRIPT}}</script>
+  </body>
+</html>

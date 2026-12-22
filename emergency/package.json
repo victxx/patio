@@ -1,0 +1,22 @@
+{
+  "name": "patio-emergency",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Patio's emergency page: listen or broadcast without patio.fm.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "node apps/emergency/build.mjs",
+    "verify": "node verify-release.mjs",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^24.1.0",
+    "typescript": "catalog:"
+  }
+}

@@ -2,7 +2,7 @@
 
 Patio is a live radio that travels through Ethereum's pending transaction pool. Audio, and optionally a tiny picture track, is sent as calldata in transactions that wait in the mempool. Listeners read those pending transactions and play them. The media is not stored in blocks.
 
-This document explains how the transport works on three testnets, **Polygon Amoy**, **Gnosis Chiado** and **Hoodi**. It covers the idea and the wire format. It is not the application.
+This document explains how the transport works on three testnets, **Polygon Amoy**, **Gnosis Chiado** and **Hoodi**. It covers the idea and the wire format. It is not the application: for a whole working one, see the [emergency page](../emergency).
 
 ## Tune in from a terminal
 
@@ -77,10 +77,10 @@ Nodes only accept a replacement if it pays more. Each step raises both the max f
 Gas is fixed for the whole session:
 
 ```text
-gas = 21000 + 40 × (maxPayload + 76)
+gas = 21000 + gasPerByte × (maxPayload + 76)
 ```
 
-For a 20 KiB audio packet that is 843,240 gas.
+`gasPerByte` is 40 on Amoy and Chiado, and 64 on Hoodi since its upgrade of 15 December 2026. For a 20 KiB audio packet that is 843,240 gas, or 1,336,584 on Hoodi. A figure that is too low is refused by the node, so check it at every network upgrade.
 
 Media transactions pay nothing unless they execute. The balance only has to be large enough for nodes to accept them.
 
@@ -130,7 +130,7 @@ In the registry (v2), the session wallet signs each announcement, so an operator
 
 **Hearing it.** A listener polls the pending pool about every 750 ms for the session address (`txpool_contentFrom`), parses the `input` of each transaction, checks the magic, checksum and stream ID, and reorders packets into a buffer. In a browser, playback uses MediaSource.
 
-**Hints.** Nodes do not pass gapped transactions on to each other, so a packet can sit on one public node and not on another, and many public endpoints are several machines behind one address. A pool read can come back empty while the packet exists. So the broadcaster also publishes the hash of each packet on public Nostr relays: kind 20049, tagged `patio-media-hint`, with the `d` tag `<session>:<stream>` and the content `{"v":1,"c":chain,"q":sequence,"h":hash}`. A listener looks each hash up on several public nodes. A hint is never trusted as media: the transaction must come from the session and decode as a packet of that stream. A share link names the Nostr key that signs its hints (`nh`).
+**Hints.** On Amoy, nodes do not pass gapped transactions on to each other, so a packet can sit on one public node and not on another. Chiado's nodes do pass them on: packets sent to one public node reached three others in about 4 to 5 seconds (13 December 2026). And many public endpoints are several machines behind one address. A pool read can come back empty while the packet exists. So the broadcaster also publishes the hash of each packet on public Nostr relays: kind 20049, tagged `patio-media-hint`, with the `d` tag `<session>:<stream>` and the content `{"v":1,"c":chain,"q":sequence,"h":hash}`. A listener looks each hash up on several public nodes. A hint is never trusted as media: the transaction must come from the session and decode as a packet of that stream. A share link names the Nostr key that signs its hints (`nh`).
 
 The end of a broadcast is the receipt of the return transfer at nonce 0.
 
@@ -145,6 +145,9 @@ The pipeline is the same on all three. The differences are:
 | Picture packet | 6 s, 24 KiB | 6 s, 24 KiB | 6 s, 24 KiB |
 | Minimum tip | 25 gwei, or the node's suggestion if higher | 1 gwei | 1 gwei |
 | Block time expected | 1–2 s | 5 s | 12 s |
+| Gas per byte of a packet | 40 | 40 | 64 |
+| Gas to fund a new address | 21,000 | 21,000 | about 205,000 |
+| Nodes pass waiting packets on | no | yes | not measured |
 | Longest capture per session | 600 s | 600 s | 600 s |
 | Most nonces per session | 40 | 40 | 40 |
 | Maximum funds at risk per session | 10 POL | 0.25 xDAI | 0.25 ETH |
