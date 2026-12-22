@@ -1,0 +1,33 @@
+name: emergency
+
+on:
+  push:
+    branches: [main]
+    paths: ["emergency/**", ".github/workflows/emergency.yml"]
+  pull_request:
+    paths: ["emergency/**", ".github/workflows/emergency.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: emergency
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: emergency/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: emergency/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm test
+      # The released page, rebuilt here, is the same file byte for byte.
+      - run: pnpm run verify

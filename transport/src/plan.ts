@@ -12,7 +12,11 @@ export function bumpFee(feeWei: bigint): bigint {
   return (feeWei * 11_250n + 9_999n) / 10_000n;
 }
 
-/** Fixed for a session, so every packet up to `maxPayloadBytes` fits. */
-export function mediaGas(maxPayloadBytes: number): bigint {
-  return 21_000n + 40n * BigInt(maxPayloadBytes + 76);
+/** Fixed for a session, so every packet up to `maxPayloadBytes` fits. The gas
+ * per byte depends on the network (`NETWORKS[…].calldataGasPerByte`). */
+export function mediaGas(
+  maxPayloadBytes: number,
+  calldataGasPerByte = 40n,
+): bigint {
+  return 21_000n + calldataGasPerByte * BigInt(maxPayloadBytes + 76);
 }

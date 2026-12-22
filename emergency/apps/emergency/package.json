@@ -1,0 +1,25 @@
+{
+  "name": "@patio/emergency",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Patio's emergency listener: one static HTML file that talks only to an EVM node and Nostr relays.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@patio/config": "workspace:*",
+    "@patio/engine": "workspace:*",
+    "@patio/protocol": "workspace:*",
+    "viem": "^2.55.10"
+  },
+  "devDependencies": {
+    "blockstore-core": "^7.0.1",
+    "esbuild": "0.28.1",
+    "ipfs-unixfs-importer": "^17.1.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

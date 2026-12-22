@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { bumpFee, decodePacket, encodePacket, mediaGas, mediaNonce } from ".";
+import {
+  bumpFee,
+  decodePacket,
+  encodePacket,
+  mediaGas,
+  mediaNonce,
+  NETWORKS,
+} from ".";
 
 const packet = {
   type: 2,
@@ -38,5 +45,8 @@ describe("plan", () => {
 
   it("prices audio packets", () => {
     expect(mediaGas(20 * 1024)).toBe(843_240n);
+    expect(mediaGas(20 * 1024, NETWORKS.hoodi.calldataGasPerByte)).toBe(
+      1_336_584n,
+    );
   });
 });
